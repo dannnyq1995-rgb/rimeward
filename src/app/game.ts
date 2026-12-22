@@ -1,22 +1,34 @@
-import type { MapData } from '../data/types.ts';
+import { type Action, CARD_ACTIONS, type CardAction, DEFAULT_KEYMAP } from '../data/keymap.ts';
 import { getMap } from '../data/maps/index.ts';
-import { TILE_SIZE } from '../sim/path.ts';
-import { Simulation } from '../sim/step.ts';
+import type { Speed } from '../data/speeds.ts';
+import type { MapData } from '../data/types.ts';
+import { GameView } from '../render/gameView.ts';
+import { Picker } from '../render/picking.ts';
+import { takePortraits } from '../render/portraits.ts';
 import { Renderer } from '../render/renderer.ts';
 import { RtsCamera } from '../render/rtsCamera.ts';
 import { MapScene } from '../render/scene/mapScene.ts';
+import type { SimEvent } from '../sim/events.ts';
+import { TILE_SIZE } from '../sim/path.ts';
+import { isRunning } from '../sim/rules.ts';
+import { Simulation } from '../sim/step.ts';
 import { DebugOverlay } from '../ui/debugOverlay.ts';
+import { devPanel } from '../ui/devPanel.ts';
 import { Hud } from '../ui/hud.ts';
-import type { Speed } from '../data/speeds.ts';
+import { Interaction } from '../ui/interaction.ts';
 import { FixedStep } from './fixedStep.ts';
 import { FrameStats } from './frameStats.ts';
 import { CameraControls } from './input/cameraControls.ts';
 import { Keyboard } from './input/keyboard.ts';
-import { type Action, DEFAULT_KEYMAP } from './input/keymap.ts';
+import { WorldInput } from './input/worldInput.ts';
 import type { LaunchOptions } from './launchOptions.ts';
 
 /** Longest frame that still counts as play time. Anything longer was a stall. */
 const MAX_FRAME_SECONDS = 0.25;
+/** Pause between the last event of a run and the result screen. */
+const RESULT_DELAY_MS = 1600;
+
+export type GameScreen = 'title' | 'playing' | 'menu' | 'over';
 
 /** Connects simulation, rendering, input and UI. */
 export class Game {
@@ -24,17 +36,24 @@ export class Game {
   readonly rig: RtsCamera;
   readonly renderer: Renderer;
   readonly map: MapData;
+  readonly interaction: Interaction;
   sim: Simulation;
-  /** Time between displayed frames, in ms. */
+  screen: GameScreen = 'title';
+  /** Time between displayed frames and per simulated tick, in ms. */
   readonly frameTimes = new FrameStats(120);
+  readonly simTimes = new FrameStats(120);
   framesRendered = 0;
 
-  private readonly simTimes = new FrameStats(120);
   private readonly mapScene: MapScene;
+  private readonly view: GameView;
+  private readonly picker: Picker;
   private readonly controls: CameraControls;
+  private readonly worldInput: WorldInput;
   private readonly hud: Hud;
   private readonly overlay: DebugOverlay;
   private lastFrame: number | undefined;
+  private lastAlert: { x: number; z: number } | undefined;
+  private resultAt: number | undefined;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, options: LaunchOptions) {
     this.renderer = new Renderer(canvas, {
@@ -45,22 +64,49 @@ export class Game {
     this.map = getMap('frostmere');
     this.sim = new Simulation(this.map.id, 1);
     this.mapScene = new MapScene(this.map);
+    this.view = new GameView(this.map, this.mapScene);
     this.rig = new RtsCamera(
       (this.map.cols * TILE_SIZE) / 2 - 8,
       (this.map.rows * TILE_SIZE) / 2 - 4,
     );
-    this.hud = new Hud(ui, this.map, this.mapScene.minimapImage, {
+    this.picker = new Picker(this.rig.camera);
+    this.interaction = new Interaction(
+      () => this.sim,
+      (reason) => this.hud.handle({ type: 'rejected', reason }),
+    );
+
+    this.renderer.resize(window.innerWidth, window.innerHeight);
+    const portraits = takePortraits(this.renderer);
+    this.hud = new Hud(ui, this.map, this.mapScene.minimapImage, portraits, {
+      start: () => this.startRun(this.map.id, randomSeed()),
+      restart: () => this.startRun(this.map.id, randomSeed()),
+      toTitle: () => this.showTitle(),
+      openMenu: () => this.openMenu(),
+      closeMenu: () => this.closeMenu(),
       setSpeed: (speed) => this.setSpeed(speed),
       togglePause: () => this.togglePause(),
+      callWave: () => this.sim.send({ type: 'callWave' }),
+      moveCamera: (x, z) => this.rig.moveTo(x, z),
     });
     this.overlay = new DebugOverlay(ui);
-    this.controls = new CameraControls(
+    if (options.dev) {
+      const cheat = devPanel(
+        (command) => this.sim.send({ type: 'cheat', cheat: command }),
+        () => this.sim.state.wave,
+      );
+      ui.append(cheat);
+    }
+    const keyboard = new Keyboard(DEFAULT_KEYMAP, (action) => this.onAction(action));
+    this.controls = new CameraControls(canvas, this.rig, keyboard);
+    this.worldInput = new WorldInput(
       canvas,
-      this.rig,
-      new Keyboard(DEFAULT_KEYMAP, (action) => this.onAction(action)),
+      this.map,
+      this.picker,
+      this.interaction,
+      () => this.sim,
     );
     window.addEventListener('resize', () => this.resize());
-    this.resize();
+    this.showTitle();
   }
 
   start(): void {
@@ -73,7 +119,19 @@ export class Game {
 
   startRun(mapId: string, seed: number): void {
     if (getMap(mapId) !== this.map) throw new Error('Switching maps is not supported yet.');
-    this.sim = new Simulation(mapId, seed);
+    this.resetRun(new Simulation(mapId, seed));
+    this.screen = 'playing';
+    this.hud.playing = true;
+    this.hud.screens.hide();
+    this.resize();
+  }
+
+  showTitle(): void {
+    this.resetRun(new Simulation(this.map.id, 1));
+    this.screen = 'title';
+    this.hud.playing = false;
+    this.hud.screens.showTitle();
+    this.resize();
   }
 
   setSpeed(speed: Speed): void {
@@ -85,58 +143,159 @@ export class Game {
     this.clock.paused = !this.clock.paused;
   }
 
+  private resetRun(sim: Simulation): void {
+    this.sim = sim;
+    this.clock.paused = false;
+    this.interaction.reset();
+    this.view.reset();
+    this.hud.messages.clear();
+    this.lastAlert = undefined;
+    this.resultAt = undefined;
+  }
+
+  private openMenu(): void {
+    this.screen = 'menu';
+    this.hud.screens.showMenu();
+  }
+
+  private closeMenu(): void {
+    this.screen = 'playing';
+    this.hud.screens.hide();
+  }
+
   private frame(now: number): void {
     const elapsed = this.lastFrame === undefined ? 0 : now - this.lastFrame;
     this.lastFrame = now;
     if (elapsed > 0) this.frameTimes.add(elapsed);
     const seconds = Math.min(elapsed / 1000, MAX_FRAME_SECONDS);
+    const live = this.screen === 'playing' || this.screen === 'over';
 
-    const steps = this.clock.advance(seconds);
-    const simStart = performance.now();
-    for (let i = 0; i < steps; i++) this.sim.step();
-    if (steps > 0) this.simTimes.add((performance.now() - simStart) / steps);
-    this.sim.drainEvents();
+    if (this.screen === 'playing') this.simulate(seconds);
+    for (const event of this.sim.drainEvents()) this.onEvent(event, now);
+    this.interaction.prune();
+    if (this.resultAt !== undefined && now >= this.resultAt) this.showResult();
 
-    this.controls.update(seconds);
+    if (live) this.controls.update(seconds);
     this.rig.update(seconds);
-    this.mapScene.update(
-      now / 1000,
-      this.rig.target,
-      this.rig.pixelsPerUnit(window.innerHeight * this.renderer.pixelRatio),
-    );
-    this.renderer.render(this.mapScene.scene, this.rig.camera);
+    this.worldInput.update();
+    this.draw(now, live && !this.clock.paused ? seconds * this.clock.speed : 0);
+  }
+
+  private simulate(seconds: number): void {
+    // Commands also apply while paused, so the player can plan in peace.
+    this.sim.applyCommands();
+    const steps = this.clock.advance(seconds);
+    if (steps === 0) return;
+    const start = performance.now();
+    for (let i = 0; i < steps; i++) this.sim.step();
+    this.simTimes.add((performance.now() - start) / steps);
+  }
+
+  private draw(now: number, effectSeconds: number): void {
+    const { rig, sim, clock, interaction } = this;
+    const pixels = rig.pixelsPerUnit(window.innerHeight * this.renderer.pixelRatio);
+    this.mapScene.update(now / 1000, rig.target, pixels);
+    const { selection, ghost } = interaction;
+    const alpha = isRunning(sim.state) ? clock.alpha : 1;
+    this.view.update(sim.world, { selection, ghost }, alpha, effectSeconds, now / 1000);
+    this.renderer.render(this.mapScene.scene, rig.camera);
     this.framesRendered++;
 
-    this.hud.update({
-      wave: this.sim.state.wave,
-      speed: this.clock.speed,
-      paused: this.clock.paused,
-    });
+    if (this.screen !== 'title') {
+      const { speed, paused } = clock;
+      this.hud.update(now, { world: sim.world, interaction, speed, paused }, this.visibleGround());
+    }
     this.overlay.update(now, () => ({
       ...this.renderer.stats,
       frameMs: this.frameTimes.average,
       simMs: this.simTimes.average,
-      entities: 0,
+      entities: sim.state.enemies.end + sim.state.projectiles.end + sim.state.towers.length,
     }));
   }
 
-  private onAction(action: Action): void {
+  private onEvent(event: SimEvent, now: number): void {
+    this.view.handle(event);
+    this.hud.handle(event);
+    if (event.type === 'leaked') this.lastAlert = { x: event.x, z: event.z };
+    if (event.type === 'runEnded') {
+      this.screen = 'over';
+      this.interaction.reset();
+      this.resultAt = now + RESULT_DELAY_MS;
+    }
+  }
+
+  private showResult(): void {
+    this.resultAt = undefined;
+    this.hud.screens.showResult(this.sim.state);
+  }
+
+  /** Returns whether the action applies on the current screen. */
+  private onAction(action: Action): boolean {
+    if (action === 'toggleDebug') {
+      this.overlay.toggle();
+      return true;
+    }
+    if (this.screen === 'menu' && action === 'cancel') {
+      this.closeMenu();
+      return true;
+    }
+    if (this.screen !== 'playing') return false;
     switch (action) {
       case 'speed1':
-        return this.setSpeed(1);
+        this.setSpeed(1);
+        break;
       case 'speed2':
-        return this.setSpeed(2);
+        this.setSpeed(2);
+        break;
       case 'speed3':
-        return this.setSpeed(3);
+        this.setSpeed(3);
+        break;
       case 'togglePause':
-        return this.togglePause();
-      case 'toggleDebug':
-        return this.overlay.toggle();
+        this.togglePause();
+        break;
+      case 'cancel':
+        if (!this.interaction.cancel()) this.openMenu();
+        break;
+      case 'callWave':
+        if (this.sim.state.phase === 'build') this.sim.send({ type: 'callWave' });
+        break;
+      case 'upgrade':
+        this.interaction.upgradeSelected();
+        break;
+      case 'sell':
+        this.interaction.sellSelected();
+        break;
+      case 'nextTower':
+        this.interaction.selectNextTower();
+        break;
+      case 'jumpToAlert':
+        if (this.lastAlert) this.rig.moveTo(this.lastAlert.x, this.lastAlert.z);
+        break;
       case 'resetRotation':
-        return this.rig.resetRotation();
+        this.rig.resetRotation();
+        break;
+      case 'panLeft':
+      case 'panRight':
+      case 'panUp':
+      case 'panDown':
+        break; // Polled while the key is held.
       default:
-        return; // Panning is polled while the key is held.
+        this.hud.card.use(CARD_ACTIONS.indexOf(action satisfies CardAction));
     }
+    return true;
+  }
+
+  /** Corners of the ground visible above the bottom panel, for the minimap. */
+  private visibleGround(): { x: number; z: number }[] {
+    const right = window.innerWidth;
+    const bottom = window.innerHeight - this.hud.panelHeight;
+    const corners = [
+      [0, 0],
+      [right, 0],
+      [right, bottom],
+      [0, bottom],
+    ] as const;
+    return corners.flatMap(([x, y]) => this.picker.ground(x, y) ?? []);
   }
 
   private resize(): void {
@@ -144,3 +303,5 @@ export class Game {
     this.rig.resize(window.innerWidth, window.innerHeight, this.hud.panelHeight);
   }
 }
+
+const randomSeed = () => Math.floor(Math.random() * 2 ** 31);

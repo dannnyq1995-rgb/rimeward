@@ -13,6 +13,18 @@ export function tileToWorld(
   };
 }
 
+/** The tile under a world position. May lie outside the map. */
+export function worldToTile(
+  map: Pick<MapData, 'cols' | 'rows'>,
+  x: number,
+  z: number,
+): { col: number; row: number } {
+  return {
+    col: Math.floor(x / TILE_SIZE + map.cols / 2),
+    row: Math.floor(z / TILE_SIZE + map.rows / 2),
+  };
+}
+
 export interface PathPoint {
   x: number;
   z: number;

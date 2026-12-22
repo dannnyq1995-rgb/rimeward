@@ -51,6 +51,23 @@ export class Renderer {
     this.gl.render(scene, camera);
   }
 
+  /** Renders a small square picture and returns it as a data URL. Draws over the canvas. */
+  snapshot(scene: Scene, camera: PerspectiveCamera, size: number): string {
+    const pixels = size / this.gl.getPixelRatio();
+    this.gl.setViewport(0, 0, pixels, pixels);
+    this.gl.setScissor(0, 0, pixels, pixels);
+    this.gl.setScissorTest(true);
+    this.gl.render(scene, camera);
+    this.gl.setScissorTest(false);
+    const source = this.gl.domElement;
+    this.gl.setViewport(0, 0, source.width / this.pixelRatio, source.height / this.pixelRatio);
+    const copy = document.createElement('canvas');
+    copy.width = copy.height = size;
+    // Copy before the browser shows the frame, while the drawing buffer is still intact.
+    copy.getContext('2d')!.drawImage(source, 0, source.height - size, size, size, 0, 0, size, size);
+    return copy.toDataURL();
+  }
+
   get stats(): RenderStats {
     return { drawCalls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles };
   }

@@ -10,7 +10,7 @@ export function createLights(palette: MapPalette, terrain: Terrain): Group {
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0006;
-  key.shadow.normalBias = 0.05;
+  key.shadow.normalBias = 0.12;
   const view = key.shadow.camera;
   const reach = terrain.width / 2;
   view.left = -reach;

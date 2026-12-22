@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FrameStats } from '../src/app/frameStats.ts';
-import { actionForCode, DEFAULT_KEYMAP } from '../src/app/input/keymap.ts';
+import { actionForCode, CARD_ACTIONS, DEFAULT_KEYMAP } from '../src/data/keymap.ts';
 import { parseLaunchOptions } from '../src/app/launchOptions.ts';
 
 describe('parseLaunchOptions', () => {
   it('is off by default', () => {
     expect(parseLaunchOptions('')).toEqual({
       test: false,
+      dev: false,
       bench: false,
       benchSeconds: 20,
       resolutionScale: 1,
@@ -15,7 +16,13 @@ describe('parseLaunchOptions', () => {
 
   it('reads flags, clamps numbers and ignores nonsense', () => {
     const options = parseLaunchOptions('?test=1&bench=1&secs=9999&res=abc');
-    expect(options).toEqual({ test: true, bench: true, benchSeconds: 300, resolutionScale: 1 });
+    expect(options).toEqual({
+      test: true,
+      dev: false,
+      bench: true,
+      benchSeconds: 300,
+      resolutionScale: 1,
+    });
   });
 });
 
@@ -29,10 +36,11 @@ describe('default keymap', () => {
     ]);
   });
 
-  it('never uses one key twice and leaves the command card keys free', () => {
+  it('never uses one key twice and gives the letter block to the command card alone', () => {
     const codes = Object.values(DEFAULT_KEYMAP).flat();
     expect(new Set(codes).size).toBe(codes.length);
-    for (const letter of 'QWERASDFZXCV') expect(codes).not.toContain(`Key${letter}`);
+    const letters = [...'QWERASDFZXCV'].map((c) => actionForCode(DEFAULT_KEYMAP, `Key${c}`));
+    expect(letters).toEqual(CARD_ACTIONS);
   });
 });
 

@@ -1,7 +1,17 @@
 import { mkdirSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 export const SHOTS_DIR = 'artifacts/shots';
+
+/** A defense that holds the first waves: tower, column, row. */
+export const DEFENSE = [
+  ['arbalest', 7, 7],
+  ['mortar', 11, 8],
+  ['arbalest', 18, 9],
+  ['frost', 12, 11],
+  ['arbalest', 13, 15],
+  ['mortar', 18, 6],
+] as const;
 
 /** Collects console errors, uncaught exceptions and failed requests of a page. */
 export function watchErrors(page: Page): string[] {
@@ -14,17 +24,50 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
-/** Opens the game in test mode and waits until it has drawn a few frames. */
-export async function openGame(page: Page, query = 'test=1', base = '/'): Promise<void> {
+/** Opens the title screen in test mode and waits until it has drawn a few frames. */
+export async function openTitle(page: Page, query = 'test=1', base = '/'): Promise<void> {
   await page.goto(`${base}?${query}`);
   await page.waitForFunction(() => (window.__rimeward?.getStats().frames ?? 0) > 3);
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Runs a query against the test hooks. */
-export async function readView(page: Page) {
-  return page.evaluate(() => window.__rimeward!.getView());
+/** Opens the game and starts a seeded run. */
+export async function openRun(page: Page, query = 'test=1', seed = 1): Promise<void> {
+  await openTitle(page, query);
+  // A cursor that was never placed counts as (0, 0) and would scroll the map at its corner.
+  await page.mouse.move(640, 300);
+  await page.evaluate((s) => window.__rimeward!.startRun('frostmere', s), seed);
+  await nextFrames(page);
 }
+
+/** Waits until the game has drawn `count` more frames. */
+export async function nextFrames(page: Page, count = 2): Promise<void> {
+  const target = (await page.evaluate(() => window.__rimeward!.getStats().frames)) + count;
+  await page.waitForFunction((n) => window.__rimeward!.getStats().frames >= n, target);
+}
+
+export const readView = (page: Page) => page.evaluate(() => window.__rimeward!.getView());
+export const readState = (page: Page) =>
+  page.evaluate(() => {
+    const { tick, phase, wave, gold, lives, towers, stats } = window.__rimeward!.getState();
+    return { tick, phase, wave, gold, lives, towers, stats };
+  });
+
+/** Builds towers through the test hooks. */
+export async function placeTowers(
+  page: Page,
+  towers: readonly (readonly [string, number, number])[],
+): Promise<void> {
+  await page.evaluate((list) => {
+    for (const [id, col, row] of list) {
+      window.__rimeward!.placeTower(id, (col - 15.5) * 2, (row - 10.5) * 2);
+    }
+  }, towers);
+  await nextFrames(page);
+}
+
+export const giveGold = (page: Page, amount: number) =>
+  page.evaluate((n) => window.__rimeward!.cheat({ type: 'gold', amount: n }), amount);
 
 export async function shoot(page: Page, name: string): Promise<void> {
   mkdirSync(SHOTS_DIR, { recursive: true });
@@ -32,8 +75,8 @@ export async function shoot(page: Page, name: string): Promise<void> {
 }
 
 /** Share of sampled canvas pixels that differ from the top-left one. Near 0 = blank. */
-export async function canvasVariety(page: Page): Promise<number> {
-  const variety = await page.evaluate(() => {
+export function canvasVariety(page: Page): Promise<number> {
+  return page.evaluate(() => {
     const source = document.querySelector<HTMLCanvasElement>('#world')!;
     const copy = document.createElement('canvas');
     copy.width = 64;
@@ -48,6 +91,4 @@ export async function canvasVariety(page: Page): Promise<number> {
     }
     return different / (64 * 36);
   });
-  expect(variety).toBeGreaterThanOrEqual(0);
-  return variety;
 }

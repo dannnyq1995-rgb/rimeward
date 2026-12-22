@@ -111,17 +111,18 @@ export function createProps(map: MapData, path: LanePath, terrain: Terrain) {
   const braziers: Placement[] = [];
   for (let d = 9, side = 1; d < path.length - 9; d += 13, side = -side) {
     path.sample(d, p);
-    const offset = side * (map.roadWidth / 2 + 0.7);
-    const spot = place(p.x - p.dz * offset, p.z + p.dx * offset, 1, 0);
+    // On the curb: towers start right behind it.
+    const offset = side * (map.roadWidth / 2 - 0.2);
+    const spot = place(p.x - p.dz * offset, p.z + p.dx * offset, 0.78, 0);
     braziers.push(spot);
     glows.push(
-      { x: spot.x, y: spot.y + 1.85, z: spot.z, size: 3.6, color: 0xff8420, flicker: 1 },
-      { x: spot.x, y: spot.y + 1.75, z: spot.z, size: 1.3, color: 0xffd98a, flicker: 1 },
+      { x: spot.x, y: spot.y + 1.45, z: spot.z, size: 2.9, color: 0xff8420, flicker: 1 },
+      { x: spot.x, y: spot.y + 1.36, z: spot.z, size: 1.05, color: 0xffd98a, flicker: 1 },
     );
   }
   group.add(instanced(brazier(), braziers, random));
 
-  addLandmarks(group, path, glows);
+  addLandmarks(group, map, path, glows);
   return { group, glows };
 }
 
@@ -162,7 +163,7 @@ function addPeaks(
 }
 
 /** The rift at the lane's start and the bastion gate at its end. */
-function addLandmarks(group: Group, path: LanePath, glows: Glow[]): void {
+function addLandmarks(group: Group, map: MapData, path: LanePath, glows: Glow[]): void {
   const p: PathPoint = { x: 0, z: 0, dx: 1, dz: 0 };
   const landmark = (geometry: BufferGeometry, distance: number) => {
     path.sample(distance, p);
@@ -174,9 +175,9 @@ function addLandmarks(group: Group, path: LanePath, glows: Glow[]): void {
     group.add(mesh);
   };
 
-  landmark(bastionGate(), path.length - 3);
+  landmark(bastionGate(), path.length - map.gate.fromEnd);
   glows.push({ x: p.x, y: 2, z: p.z, size: 5, color: 0x9a5a1c, flicker: 0.4 });
-  landmark(riftShards(), 1.5);
+  landmark(riftShards(), map.rift.fromStart);
   glows.push(
     { x: p.x, y: 1.3, z: p.z, size: 9, color: 0x3d6fe0, flicker: 0.5 },
     { x: p.x, y: 1.1, z: p.z, size: 4.5, color: 0x7fe9ff, flicker: 0.8 },

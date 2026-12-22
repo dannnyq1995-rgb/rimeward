@@ -6,7 +6,8 @@ import { replay, Simulation } from '../src/sim/step.ts';
 function scripted(seed: number): Simulation {
   const sim = new Simulation('frostmere', seed);
   for (let t = 0; t < 600; t++) {
-    if (t % 200 === 50) sim.send({ type: 'callWave' });
+    if (t === 20) sim.send({ type: 'build', tower: 'arbalest', col: 6, row: 6 });
+    if (t === 50) sim.send({ type: 'callWave' });
     sim.step();
   }
   return sim;
@@ -20,7 +21,7 @@ describe('simulation', () => {
 
   it('can be replayed from its command log', () => {
     const sim = scripted(5);
-    expect(sim.state.wave).toBe(3);
+    expect(sim.state.commandLog).toHaveLength(2);
     const copy = replay('frostmere', 5, sim.state.commandLog, sim.state.tick);
     expect(hashState(copy.state)).toBe(hashState(sim.state));
   });
@@ -34,7 +35,7 @@ describe('simulation', () => {
     sim.send({ type: 'callWave' });
     expect(sim.state.wave).toBe(0);
     sim.step();
-    expect(sim.drainEvents()).toEqual([{ type: 'waveStarted', wave: 1 }]);
+    expect(sim.drainEvents()).toEqual([{ type: 'waveStarted', wave: 1, bonus: 0 }]);
     expect(sim.drainEvents()).toEqual([]);
   });
 });

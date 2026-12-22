@@ -1,4 +1,5 @@
 import type { MapData } from '../types.ts';
+import { frostmereWaves } from './frostmereWaves.ts';
 
 export const frostmere: MapData = {
   id: 'frostmere',
@@ -25,6 +26,9 @@ export const frostmere: MapData = {
     [32, 14],
   ],
   roadWidth: 3,
+  rift: { fromStart: 1.5, clearance: 4.2 },
+  gate: { fromEnd: 3, clearance: 5.6 },
+  waves: frostmereWaves,
   scenerySeed: 7741,
   palette: {
     fog: 0xb9d3ea,

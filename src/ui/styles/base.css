@@ -123,3 +123,30 @@ body {
   background: linear-gradient(180deg, #b77f2c, #7c4c14);
   color: #fff6dd;
 }
+
+.stone-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+
+.stats {
+  display: grid;
+  gap: 0.15rem 1.4rem;
+}
+
+.stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.stats dt {
+  color: var(--text-dim);
+}
+
+.stats dd {
+  color: #fff2cf;
+  font-weight: 700;
+  white-space: nowrap;
+}

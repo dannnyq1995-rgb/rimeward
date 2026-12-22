@@ -2,6 +2,8 @@
 export interface LaunchOptions {
   /** ?test=1: exposes window.__rimeward and keeps the canvas readable. */
   test: boolean;
+  /** ?dev=1: cheat buttons. */
+  dev: boolean;
   /** ?bench=1: measures frame times. `&secs=` sets the duration. */
   bench: boolean;
   benchSeconds: number;
@@ -18,6 +20,7 @@ export function parseLaunchOptions(search: string): LaunchOptions {
   const params = new URLSearchParams(search);
   return {
     test: params.get('test') === '1',
+    dev: params.get('dev') === '1',
     bench: params.get('bench') === '1',
     benchSeconds: numberIn(params.get('secs'), 20, 1, 300),
     resolutionScale: numberIn(params.get('res'), 1, 0.25, 2),

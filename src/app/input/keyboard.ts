@@ -1,20 +1,23 @@
-import { type Action, actionForCode, type Keymap } from './keymap.ts';
+import { type Action, actionForCode, type Keymap } from '../../data/keymap.ts';
 
 export class Keyboard {
   private readonly held = new Set<Action>();
 
-  constructor(keymap: Keymap, onPress: (action: Action) => void) {
+  /** `onPress` returns whether the action applies right now. If not, the browser keeps the key. */
+  constructor(keymap: Keymap, onPress: (action: Action) => boolean) {
     window.addEventListener('keydown', (event) => {
       // Alt is not excluded: it is held while rotating, and Alt+Left would leave the page.
       if (event.ctrlKey || event.metaKey) return;
       const action = actionForCode(keymap, event.code);
       if (!action) return;
+      if (event.repeat) {
+        if (this.held.has(action)) event.preventDefault();
+        return;
+      }
+      if (!onPress(action)) return;
       // F1 and F3 would otherwise open the browser's help and search.
       event.preventDefault();
-      if (!event.repeat) {
-        this.held.add(action);
-        onPress(action);
-      }
+      this.held.add(action);
     });
     window.addEventListener('keyup', (event) => {
       const action = actionForCode(keymap, event.code);

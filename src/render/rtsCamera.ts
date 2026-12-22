@@ -78,6 +78,12 @@ export class RtsCamera {
     return { yaw: this.yaw, distance: this.distance };
   }
 
+  /** Page position of a point on the ground. */
+  toScreen(x: number, z: number): { x: number; y: number } {
+    const v = new Vector3(x, 0, z).project(this.camera);
+    return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+  }
+
   /** World units per CSS pixel at the target. */
   unitsPerPixel(viewportHeight: number): number {
     return (2 * this.distance * Math.tan(MathUtils.degToRad(FOV / 2))) / viewportHeight;

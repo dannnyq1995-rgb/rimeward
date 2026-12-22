@@ -18,6 +18,11 @@ export interface PartOptions {
   shade?: number;
   /** Random displacement of corners, for rough stone and snow. */
   jitter?: number;
+  /**
+   * Walk animation: how far the part swings (-1..1, the sign sets the side) and the height of
+   * the joint it swings around. Every part of an animated model needs it, 0 = still.
+   */
+  limb?: readonly [swing: number, pivotY: number];
 }
 
 const toVector = (s: number | Vec3) =>
@@ -67,6 +72,11 @@ export function part(source: BufferGeometry, options: PartOptions): BufferGeomet
     colors.set([c.r * tint, c.g * tint, c.b * tint], i * 3);
   }
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  if (options.limb) {
+    const limb = new Float32Array(position.count * 2);
+    for (let i = 0; i < position.count; i++) limb.set(options.limb, i * 2);
+    geometry.setAttribute('limb', new Float32BufferAttribute(limb, 2));
+  }
   return geometry;
 }
 

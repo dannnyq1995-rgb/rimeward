@@ -41,7 +41,7 @@ URL switches: `?test=1` (hooks on `window.__rimeward`), `?bench=1&secs=20`, `?re
   systems code. Player-facing text lives in `src/data/strings.ts`.
 - Only `src/render/renderer.ts` touches the WebGL renderer. Models are merged recipes
   (`src/render/geometry/recipe.ts`), instanced per type.
-- Keys map to actions in `src/app/input/keymap.ts`. Code asks for actions, never for keys.
+- Keys map to actions in `src/data/keymap.ts`. Code asks for actions, never for keys.
 - Files stay under 400 lines (lint error).
 
 ## Gotchas

@@ -3,21 +3,23 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { canvasVariety, openGame, readView, watchErrors } from './helpers.ts';
+import { canvasVariety, openRun, openTitle, readView, watchErrors } from './helpers.ts';
 
 const LOW_RES = 'test=1&res=0.5';
 
-test('boots without errors and draws a scene', async ({ page }) => {
+test('boots to the title screen, draws a scene and starts a run', async ({ page }) => {
   const errors = watchErrors(page);
-  await openGame(page, LOW_RES);
+  await openTitle(page, LOW_RES);
   expect(await canvasVariety(page)).toBeGreaterThan(0.2);
+  await expect(page.getByRole('heading', { name: 'Rimeward' })).toBeVisible();
+  await page.getByRole('button', { name: 'Defend the pass' }).click();
   await expect(page.getByRole('heading', { name: 'Frostmere Pass' })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.check('700 16px Cinzel'))).toBe(true);
   expect(errors).toEqual([]);
 });
 
 test('F9 toggles the debug overlay', async ({ page }) => {
-  await openGame(page, LOW_RES);
+  await openRun(page, LOW_RES);
   const overlay = page.locator('.debug-overlay');
   await expect(overlay).toBeHidden();
   await page.keyboard.press('F9');
@@ -28,12 +30,14 @@ test('F9 toggles the debug overlay', async ({ page }) => {
 });
 
 test('speed keys, buttons and pause control the simulation clock', async ({ page }) => {
-  await openGame(page, LOW_RES);
+  await openRun(page, LOW_RES);
   await page.keyboard.press('F3');
   expect((await readView(page)).speed).toBe(3);
   await page.getByRole('button', { name: '0.5x' }).click();
   expect((await readView(page)).speed).toBe(0.5);
 
+  // The clock stands still until the first wave is called.
+  await page.keyboard.press('n');
   const tick = () => page.evaluate(() => window.__rimeward!.getState().tick);
   const before = await tick();
   await expect.poll(tick).toBeGreaterThan(before);
@@ -46,7 +50,7 @@ test('speed keys, buttons and pause control the simulation clock', async ({ page
 });
 
 test('arrow keys and middle-mouse drag pan the camera', async ({ page }) => {
-  await openGame(page, LOW_RES);
+  await openRun(page, LOW_RES);
   await page.mouse.move(640, 300);
   await page.keyboard.down('ArrowRight');
   await expect.poll(async () => (await readView(page)).x).toBeGreaterThan(2);
@@ -61,7 +65,7 @@ test('arrow keys and middle-mouse drag pan the camera', async ({ page }) => {
 });
 
 test('wheel zooms, alt-drag rotates up to 35 degrees, Home resets', async ({ page }) => {
-  await openGame(page, LOW_RES);
+  await openRun(page, LOW_RES);
   await page.mouse.move(640, 300);
   const start = (await readView(page)).distance;
   await page.mouse.wheel(0, -300);
@@ -108,7 +112,7 @@ test('the build runs from a subfolder of any static host', async ({ page }) => {
   try {
     const errors = watchErrors(page);
     const { port } = server.address() as AddressInfo;
-    await openGame(page, LOW_RES, `http://localhost:${port}${prefix}`);
+    await openTitle(page, LOW_RES, `http://localhost:${port}${prefix}`);
     expect(await page.evaluate(() => document.fonts.check('700 16px Cinzel'))).toBe(true);
     expect(errors).toEqual([]);
   } finally {
