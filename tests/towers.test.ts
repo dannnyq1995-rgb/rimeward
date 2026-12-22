@@ -54,6 +54,7 @@ describe('building', () => {
     act(early, build('arbalest'));
     act(early, { type: 'sell', tower: early.state.towers[0]!.uid });
     expect(early.state.gold).toBe(250);
+    expect(early.state.stats.goldSpent).toBe(0);
 
     const late = newRun();
     act(late, build('arbalest'), { type: 'callWave' });

@@ -14,6 +14,8 @@ export const BALANCE = {
   /** Cost of tier 2 and 3 as a factor of the base cost. */
   upgradeCostFactors: [0.8, 1.4],
   refund: 0.7,
+  /** Selling at a loss asks first when at least this much gold went into the tower. */
+  confirmSellFrom: 200,
 
   armorPerPoint: 0.05,
   negativeArmorBase: 0.95,

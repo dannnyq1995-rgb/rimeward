@@ -4,47 +4,26 @@
 
 | Milestone         | State                                               |
 | ----------------- | --------------------------------------------------- |
-| M0 Scaffold       | Done 2026-12-22, waiting for the owner's acceptance |
-| M1 Vertical slice | Planned, not started                                |
+| M0 Scaffold       | Done 2026-12-22, accepted by the owner              |
+| M1 Vertical slice | Done 2026-12-22, waiting for the owner's acceptance |
 | M2-M7             | Not started                                         |
 
-## Done in M0
+## Done in M1
 
-- Tooling: Vite, strict TypeScript, ESLint, Prettier, Vitest, Playwright, all npm scripts.
-- Sim core: seeded streams, state hash, commands, events, replay from the command log.
-- Frostmere Pass scenery: painted ground, cobbled road from the lane data, firs, ruins, braziers,
-  rift, bastion gate, snowfall.
-- Camera with all controls, fixed-step clock with speeds and pause.
-- HUD frame, F9 overlay, `?test=1` hooks, `?bench=1`.
+- Sim: three towers with three tiers, four ground enemies, 15 waves, gold, lives, build timer, early
+  call, win and lose. The full damage formula is in place (`docs/combat.md`).
+- Bots `balanced`, `greedy`, `aoe-heavy`, `none` with a balance report (`npm run sim`).
+- Instanced units with walk cycle, health bars, projectiles, impacts, damage numbers, gold pops,
+  build preview with grid and range.
+- HUD: top bar, live minimap, selection panel, command card with tooltips, wave preview, notices.
+  Title, menu and result screens.
+- `?dev=1` cheat buttons, `?bench=1` stress scene (60 towers, 300 enemies). Content is validated
+  with zod in dev builds only.
 
-## Not real yet
+## Next: M2 (combat depth)
 
-- The HUD shows "–" for gold, essence, embers and lives. Command card slots are empty.
-- The minimap is a still picture.
-- `npm run sim` steps an empty world. There are no bots yet.
-- `?bench=1` measures the static map, not the stress load of section 20.
-
-## Next: M1 (plan approved 2026-12-21)
-
-Build order: data with zod validation → sim (grid, damage, economy, waves, movement, targeting,
-towers, projectiles, status) → bots and balance report → rendering → UI → tests → visual pass →
-review. Starting values, distances in world units (2 per tile):
-
-| Tower         | Cost | Damage / interval | Range      | Special           |
-| ------------- | ---- | ----------------- | ---------- | ----------------- |
-| Arbalest      | 70   | 14 Pierce / 0.8 s | 8          | single target     |
-| Siege Mortar  | 120  | 40 Siege / 2.5 s  | 9, min 2.5 | 1.8 splash radius |
-| Frost Obelisk | 90   | 10 Magic / 1.2 s  | 6          | 25% slow aura     |
-
-| Enemy            | Armor            | HP  | Speed | Bounty |
-| ---------------- | ---------------- | --- | ----- | ------ |
-| Frostling Runner | Light 0          | 50  | 3.4   | 5      |
-| Bone Shambler    | Medium 1         | 90  | 2.0   | 6      |
-| Ironhide Brute   | Heavy 4          | 240 | 1.3   | 14     |
-| Rimeguard Knight | Heavy 5, +3 aura | 320 | 1.5   | 18     |
-
-Tiers use the brief's cost factors and about 1.65x DPS each. Win after wave 15. Acceptance: `SPEC.md`.
-Ask the owner about the look before M2 multiplies the content.
+Write a short plan first. Scope: `SPEC.md`, milestone table and deviations (Essence and interest move
+into M2). Ask the owner about the look before the content multiplies.
 
 ## Known issues
 
@@ -64,12 +43,32 @@ Ask the owner about the look before M2 multiplies the content.
 - 2026-12-22 Edge scrolling has a switch in code (`CameraControls.edgeScroll`). Its setting comes
   with the settings screen in M6.
 
+- 2026-12-22 Selling at a loss asks for a second press once 200 or more gold went into the tower.
+- 2026-12-22 Building, upgrading and selling also work while the game is paused.
+- 2026-12-22 The first wave waits for the player. The build timer starts after it.
+- 2026-12-22 Essence and embers stay hidden in the top bar until they exist.
+
 ## Balance notes
 
-None yet.
+2026-12-22, `npm run sim -- --strategy=<name> --runs=20`, Frostmere, 15 waves:
+
+| Bot       | Wins  | Lives left | Reading                                  |
+| --------- | ----- | ---------- | ---------------------------------------- |
+| balanced  | 20/20 | 12.3       | Damage: arbalest 39, mortar 45, frost 16 |
+| aoe-heavy | 20/20 | 9.1        | Mortar plus frost is enough              |
+| greedy    | 0/20  | 0          | Arbalest alone falls in wave 14-15       |
+| none      | 0/20  | 0          | Lost in wave 3                           |
+
+- Wave 14 was harder than wave 15. The groups were swapped, so the last wave is now the climax.
+- The slice is on the easy side for a planning player, on purpose for the first map. Difficulty
+  levels come later.
+- The mortar deals 45% of the damage. The 40% cap in `SPEC.md` is a target for all nine towers;
+  check it again in M2.
+- A run takes about 28 minutes at 1x without early calls.
 
 ## Originality audit
 
 | Date       | Milestone | Result                                                                                                                    |
 | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-22 | M0        | `npm run audit` clean. All models, textures and icons are generated in code. Only third-party file: the Cinzel font (OFL) |
+| 2026-12-22 | M1        | `npm run audit` clean. New models, icons, portraits and effects are all generated in code. No new third-party files       |

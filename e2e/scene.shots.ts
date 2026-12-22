@@ -18,6 +18,7 @@ test('title and build mode', async ({ page }) => {
 
   await openRun(page);
   await giveGold(page, 1000);
+  await page.keyboard.press('p');
   await placeTowers(page, DEFENSE.slice(0, 4));
   await page.keyboard.press('q');
   const spot = await tile(page, 20, 8);
@@ -91,4 +92,19 @@ test('every enemy up close', async ({ page }) => {
   });
   await nextFrames(page, 2);
   await shoot(page, 'm1-enemies');
+});
+
+test('result screen after a lost run', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openRun(page, 'test=1&res=0.5');
+  await giveGold(page, 1000);
+  await placeTowers(page, DEFENSE.slice(0, 4));
+  await page.evaluate(() => {
+    const api = window.__rimeward!;
+    api.skipToWave(15);
+    api.callWave();
+    api.setSpeed(3);
+  });
+  await page.getByRole('heading', { name: 'The gate has fallen' }).waitFor({ timeout: 80_000 });
+  await shoot(page, 'm1-result');
 });

@@ -56,6 +56,7 @@ export function sellTower(world: World, uid: number): void {
   if (!isRunning(state)) return world.emit({ type: 'rejected', reason: 'notNow' });
   const refund = sellRefund(tower.invested, tower.investedThisPhase);
   state.gold += refund;
+  state.stats.goldSpent -= refund;
   state.towers.splice(state.towers.indexOf(tower), 1);
   world.emit({ type: 'sold', x: tower.x, z: tower.z, refund });
 }

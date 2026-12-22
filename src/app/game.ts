@@ -1,6 +1,7 @@
 import { type Action, CARD_ACTIONS, type CardAction, DEFAULT_KEYMAP } from '../data/keymap.ts';
 import { getMap } from '../data/maps/index.ts';
 import type { Speed } from '../data/speeds.ts';
+import { STRINGS } from '../data/strings.ts';
 import type { MapData } from '../data/types.ts';
 import { GameView } from '../render/gameView.ts';
 import { Picker } from '../render/picking.ts';
@@ -73,6 +74,7 @@ export class Game {
     this.interaction = new Interaction(
       () => this.sim,
       (reason) => this.hud.handle({ type: 'rejected', reason }),
+      (refund) => this.hud.messages.notify(STRINGS.confirmSell(refund)),
     );
 
     this.renderer.resize(window.innerWidth, window.innerHeight);
@@ -154,6 +156,7 @@ export class Game {
   }
 
   private openMenu(): void {
+    if (this.screen !== 'playing') return;
     this.screen = 'menu';
     this.hud.screens.showMenu();
   }
@@ -178,7 +181,7 @@ export class Game {
     if (live) this.controls.update(seconds);
     this.rig.update(seconds);
     this.worldInput.update();
-    this.draw(now, live && !this.clock.paused ? seconds * this.clock.speed : 0);
+    this.draw(now, live ? seconds : 0);
   }
 
   private simulate(seconds: number): void {
@@ -191,13 +194,16 @@ export class Game {
     this.simTimes.add((performance.now() - start) / steps);
   }
 
-  private draw(now: number, effectSeconds: number): void {
+  private draw(now: number, seconds: number): void {
     const { rig, sim, clock, interaction } = this;
     const pixels = rig.pixelsPerUnit(window.innerHeight * this.renderer.pixelRatio);
     this.mapScene.update(now / 1000, rig.target, pixels);
     const { selection, ghost } = interaction;
     const alpha = isRunning(sim.state) ? clock.alpha : 1;
-    this.view.update(sim.world, { selection, ghost }, alpha, effectSeconds, now / 1000);
+    // Effects keep running while paused, because building does too.
+    const effects = seconds * (clock.paused ? 1 : clock.speed);
+    const moving = seconds > 0 && !clock.paused;
+    this.view.update(sim.world, { selection, ghost, moving }, alpha, effects, now / 1000);
     this.renderer.render(this.mapScene.scene, rig.camera);
     this.framesRendered++;
 
@@ -226,6 +232,7 @@ export class Game {
 
   private showResult(): void {
     this.resultAt = undefined;
+    this.screen = 'over';
     this.hud.screens.showResult(this.sim.state);
   }
 

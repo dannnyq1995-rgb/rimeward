@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { DEFENSE, giveGold, openRun, placeTowers, readState, watchErrors } from './helpers.ts';
+import {
+  DEFENSE,
+  giveGold,
+  nextFrames,
+  openRun,
+  placeTowers,
+  readState,
+  watchErrors,
+} from './helpers.ts';
 
 const LOW_RES = 'test=1&res=0.4';
 
@@ -43,10 +51,18 @@ test('without towers the gate falls and the player can try again', async ({ page
     api.setSpeed(3);
     api.skipToWave(12);
     api.callWave();
+    // Reach for the menu in the short moment between defeat and result screen.
+    const timer = setInterval(() => {
+      if (api.getView().screen !== 'over') return;
+      clearInterval(timer);
+      document.querySelector<HTMLButtonElement>('button[title="Menu"]')!.click();
+    }, 20);
   });
-  await expect(page.getByRole('heading', { name: 'The gate has fallen' })).toBeVisible({
-    timeout: 80_000,
-  });
+  const result = page.getByRole('heading', { name: 'The gate has fallen' });
+  await expect(result).toBeVisible({ timeout: 80_000 });
+  await page.keyboard.press('Escape');
+  await nextFrames(page);
+  await expect(result).toBeVisible();
   await page.getByRole('button', { name: 'Defend again' }).click();
   await expect.poll(async () => (await readState(page)).lives).toBe(20);
   expect((await readState(page)).wave).toBe(0);

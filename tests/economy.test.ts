@@ -40,6 +40,7 @@ describe('economy formulas', () => {
   it('refunds this phase in full and older gold at 70%', () => {
     expect(sellRefund(70, 70)).toBe(70);
     expect(sellRefund(70, 0)).toBe(49);
+    expect(sellRefund(90, 0)).toBe(63); // 90 * 0.7 is 62.99999999999999.
     expect(sellRefund(126, 56)).toBe(56 + 49);
   });
 });

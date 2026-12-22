@@ -2,8 +2,12 @@ import type { BuildGhost } from '../render/buildPreview.ts';
 import { findEnemy } from '../sim/pools.ts';
 import type { Pick } from '../render/picking.ts';
 import { getTower } from '../data/towers.ts';
+import { BALANCE } from '../data/balance.ts';
+import { sellRefund } from '../sim/economy.ts';
 import { findTower, type RejectReason, whyNotBuild } from '../sim/rules.ts';
 import type { Simulation } from '../sim/step.ts';
+
+const CONFIRM_MS = 3000;
 
 type Tile = { col: number; row: number };
 
@@ -15,10 +19,18 @@ export class Interaction {
   hoverTile: Tile | undefined;
   private readonly getSim: () => Simulation;
   private readonly onReject: (reason: RejectReason) => void;
+  private readonly onConfirmSell: (refund: number) => void;
+  /** Expensive tower the player was asked about, and until when a second press counts. */
+  private sellAsked = { uid: -1, until: 0 };
 
-  constructor(getSim: () => Simulation, onReject: (reason: RejectReason) => void) {
+  constructor(
+    getSim: () => Simulation,
+    onReject: (reason: RejectReason) => void,
+    onConfirmSell: (refund: number) => void,
+  ) {
     this.getSim = getSim;
     this.onReject = onReject;
+    this.onConfirmSell = onConfirmSell;
   }
 
   get ghost(): BuildGhost | undefined {
@@ -69,6 +81,16 @@ export class Interaction {
 
   sellSelected(): void {
     if (this.selection?.kind !== 'tower') return;
+    const { uid } = this.selection;
+    const tower = findTower(this.getSim().state, uid);
+    if (!tower) return;
+    const refund = sellRefund(tower.invested, tower.investedThisPhase);
+    const now = performance.now();
+    const asked = this.sellAsked.uid === uid && now < this.sellAsked.until;
+    if (tower.invested >= BALANCE.confirmSellFrom && refund < tower.invested && !asked) {
+      this.sellAsked = { uid, until: now + CONFIRM_MS };
+      return this.onConfirmSell(refund);
+    }
     this.getSim().send({ type: 'sell', tower: this.selection.uid });
     this.selection = undefined;
   }

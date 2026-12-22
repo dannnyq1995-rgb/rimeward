@@ -26,6 +26,9 @@ export function upgradeCost(towerId: string, tier: number): number | undefined {
   return factor === undefined ? undefined : Math.round(getTower(towerId).cost * factor);
 }
 
-/** Gold spent during the current build phase comes back in full, the rest at 70%. */
+/**
+ * Gold spent during the current build phase comes back in full, the rest at 70%.
+ * The tiny extra keeps 90 * 0.7 = 62.99999999999999 from being cut to 62.
+ */
 export const sellRefund = (invested: number, investedThisPhase: number) =>
-  investedThisPhase + Math.floor((invested - investedThisPhase) * BALANCE.refund);
+  investedThisPhase + Math.floor((invested - investedThisPhase) * BALANCE.refund + 1e-9);

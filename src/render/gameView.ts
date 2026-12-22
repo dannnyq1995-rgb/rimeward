@@ -19,6 +19,8 @@ import { TowerView } from './units/towerView.ts';
 export interface ViewState {
   selection: Pick | undefined;
   ghost: BuildGhost | undefined;
+  /** Whether the simulation runs. Shots leave no trail while it is paused. */
+  moving: boolean;
 }
 
 const SELECTED = 0xffe08a;
@@ -65,14 +67,14 @@ export class GameView {
     this.muzzles.clear();
   }
 
-  /** `seconds` is effect time: 0 while paused, faster at higher speeds. */
+  /** `seconds` is effect time, faster at higher speeds. */
   update(world: World, view: ViewState, alpha: number, seconds: number, time: number): void {
     const { state, grid } = world;
     this.muzzles.clear();
     for (const tower of state.towers) this.muzzles.set(tower.uid, this.towers.muzzleHeight(tower));
     this.enemies.update(state, alpha);
     this.towers.update(state, seconds, time);
-    this.projectiles.update(state, alpha, this.muzzles, seconds > 0);
+    this.projectiles.update(state, alpha, this.muzzles, view.moving);
     this.rings.begin(seconds);
     this.preview.update(view.ghost, state, grid, this.rings);
     this.drawAuras(world, time);

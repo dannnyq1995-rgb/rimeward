@@ -63,7 +63,9 @@ export const STRINGS = {
   tier: (tier: number) => `Tier ${tier}`,
   upgradeTo: (name: string, tier: number) => `Upgrade ${name} to tier ${tier}`,
   sell: 'Sell',
-  sellHint: (refund: number) => `Returns ${refund} gold. Full price before the next wave starts.`,
+  sellHint: (refund: number) =>
+    `Returns ${refund} gold. Gold spent in this build phase comes back in full, the rest at 70%.`,
+  confirmSell: (refund: number) => `Sell for ${refund} gold? Press again to confirm`,
   stats: {
     damage: 'Damage',
     rate: 'Every',

@@ -8,18 +8,18 @@ the final word except for the listed deviations at the end of `SPEC.md`. Never e
 
 ## Commands
 
-| Command                   | Purpose                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `npm run dev`             | Dev server                                                                                              |
-| `npm run check`           | Typecheck, lint, unit tests, sim smoke test, name audit, all in parallel. Must pass before every commit |
-| `npm run e2e`             | Builds, then browser tests                                                                              |
-| `npm run shots`           | Builds, then screenshots to `artifacts/shots/`. Open and look at them after visual changes              |
-| `npm run bench`           | Builds, then frame times to `artifacts/bench/latest.json`                                               |
-| `npm run sim -- --seed=1` | Headless simulation in Node                                                                             |
-| `npm run audit`           | Scans shipped files for forbidden names and unrecorded assets                                           |
-| `npm run format`          | Prettier                                                                                                |
+| Command                                        | Purpose                                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                  | Dev server                                                                                              |
+| `npm run check`                                | Typecheck, lint, unit tests, sim smoke test, name audit, all in parallel. Must pass before every commit |
+| `npm run e2e`                                  | Builds, then browser tests                                                                              |
+| `npm run shots`                                | Builds, then screenshots to `artifacts/shots/`. Open and look at them after visual changes              |
+| `npm run bench`                                | Builds, then frame times to `artifacts/bench/latest.json`                                               |
+| `npm run sim -- --strategy=balanced --runs=20` | Balance report from bot runs                                                                            |
+| `npm run audit`                                | Scans shipped files for forbidden names and unrecorded assets                                           |
+| `npm run format`                               | Prettier                                                                                                |
 
-URL switches: `?test=1` (hooks on `window.__rimeward`), `?bench=1&secs=20`, `?res=0.5`.
+URL switches: `?test=1` (hooks on `window.__rimeward`), `?dev=1` (cheat buttons), `?bench=1&secs=20`, `?res=0.5`.
 
 ## Workflow
 
@@ -52,6 +52,8 @@ URL switches: `?test=1` (hooks on `window.__rimeward`), `?bench=1&secs=20`, `?re
   1.63.0, which matches the Chromium preinstalled in the cloud container.
 - The cloud container renders WebGL in software at a few fps. Browser tests must wait for game
   state, not for time. Real frame rates need a real GPU.
+- Effect shaders convert to sRGB before multiplying by opacity (`premultiplied` in
+  `src/render/fx/billboards.ts`). The other order turns faint overlays white on snow.
 - `setViewOffset` centers the camera above the bottom panel. Unproject with the camera's own
   matrices and it is already accounted for.
 
