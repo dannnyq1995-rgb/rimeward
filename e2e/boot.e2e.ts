@@ -1,0 +1,118 @@
+import { createReadStream, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join, normalize } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { canvasVariety, openGame, readView, watchErrors } from './helpers.ts';
+
+const LOW_RES = 'test=1&res=0.5';
+
+test('boots without errors and draws a scene', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openGame(page, LOW_RES);
+  expect(await canvasVariety(page)).toBeGreaterThan(0.2);
+  await expect(page.getByRole('heading', { name: 'Frostmere Pass' })).toBeVisible();
+  expect(await page.evaluate(() => document.fonts.check('700 16px Cinzel'))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('F9 toggles the debug overlay', async ({ page }) => {
+  await openGame(page, LOW_RES);
+  const overlay = page.locator('.debug-overlay');
+  await expect(overlay).toBeHidden();
+  await page.keyboard.press('F9');
+  await expect(overlay).toContainText(/draw calls [1-9]\d*/);
+  await expect(overlay).toContainText(/triangles +[1-9]/);
+  await page.keyboard.press('F9');
+  await expect(overlay).toBeHidden();
+});
+
+test('speed keys, buttons and pause control the simulation clock', async ({ page }) => {
+  await openGame(page, LOW_RES);
+  await page.keyboard.press('F3');
+  expect((await readView(page)).speed).toBe(3);
+  await page.getByRole('button', { name: '0.5x' }).click();
+  expect((await readView(page)).speed).toBe(0.5);
+
+  const tick = () => page.evaluate(() => window.__rimeward!.getState().tick);
+  const before = await tick();
+  await expect.poll(tick).toBeGreaterThan(before);
+
+  await page.keyboard.press('p');
+  expect((await readView(page)).paused).toBe(true);
+  const frozen = await tick();
+  await page.waitForTimeout(400);
+  expect(await tick()).toBe(frozen);
+});
+
+test('arrow keys and middle-mouse drag pan the camera', async ({ page }) => {
+  await openGame(page, LOW_RES);
+  await page.mouse.move(640, 300);
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => (await readView(page)).x).toBeGreaterThan(2);
+  await page.keyboard.up('ArrowRight');
+
+  const before = (await readView(page)).z;
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(640, 480, { steps: 5 });
+  await page.mouse.up({ button: 'middle' });
+  // Dragging the ground down moves the view up the map.
+  await expect.poll(async () => (await readView(page)).z).toBeLessThan(before - 2);
+});
+
+test('wheel zooms, alt-drag rotates up to 35 degrees, Home resets', async ({ page }) => {
+  await openGame(page, LOW_RES);
+  await page.mouse.move(640, 300);
+  const start = (await readView(page)).distance;
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await readView(page)).distance).toBeLessThan(start * 0.8);
+
+  await page.keyboard.down('Alt');
+  await page.mouse.down();
+  await page.mouse.move(40, 300, { steps: 5 });
+  await page.mouse.up();
+  // Alt+Left is "Back" in most browsers. Here it must only pan.
+  const url = page.url();
+  await page.keyboard.down('ArrowLeft');
+  await expect.poll(async () => (await readView(page)).x).toBeLessThan(-1);
+  await page.keyboard.up('ArrowLeft');
+  expect(page.url()).toBe(url);
+  await page.keyboard.up('Alt');
+  const limit = (35 * Math.PI) / 180;
+  await expect.poll(async () => (await readView(page)).yaw).toBeCloseTo(limit, 2);
+
+  await page.keyboard.press('Home');
+  await expect.poll(async () => (await readView(page)).yaw).toBeCloseTo(0, 2);
+});
+
+test('the build runs from a subfolder of any static host', async ({ page }) => {
+  const prefix = '/games/rimeward/';
+  const types: Record<string, string> = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.woff2': 'font/woff2',
+  };
+  const server = createServer((request, response) => {
+    const path = new URL(request.url ?? '/', 'http://localhost').pathname;
+    const name = normalize(path.slice(prefix.length) || 'index.html');
+    const file = join('dist', name);
+    if (!path.startsWith(prefix) || name.startsWith('..') || !existsSync(file)) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { 'content-type': types[extname(file)] ?? 'text/plain' });
+    createReadStream(file).pipe(response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  try {
+    const errors = watchErrors(page);
+    const { port } = server.address() as AddressInfo;
+    await openGame(page, LOW_RES, `http://localhost:${port}${prefix}`);
+    expect(await page.evaluate(() => document.fonts.check('700 16px Cinzel'))).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

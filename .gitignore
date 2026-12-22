@@ -1,0 +1,14 @@
+node_modules/
+dist/
+artifacts/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+.env*
+
+# Optional third-party asset packs are unpacked locally. CC0 files may be added
+# with "git add -f" after they are recorded in ASSET_LICENSES.md. Files under the
+# Quaternius QAL license must never be committed: this repository is public.
+public/assets/third_party/*
+!public/assets/third_party/.gitkeep
