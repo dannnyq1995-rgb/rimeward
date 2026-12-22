@@ -47,6 +47,12 @@ export const STRINGS = {
   webglMissing:
     'Rimeward needs WebGL 2. Please enable hardware acceleration or try another browser.',
 
+  softwareRendering:
+    'Your browser is not using the graphics card, so the processor does all the work. ' +
+    'Turn on hardware acceleration in the browser settings and restart the browser.',
+  graphics: { high: 'Graphics: high', low: 'Graphics: low' },
+  qualityLowered: 'Graphics lowered to keep the game smooth',
+
   callWave: 'Call wave',
   callFirstWave: 'Begin',
   nextWaveIn: (seconds: number) => `Next wave in ${seconds}s`,

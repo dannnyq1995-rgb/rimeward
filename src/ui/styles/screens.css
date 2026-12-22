@@ -120,3 +120,12 @@
 .shares b {
   text-align: right;
 }
+
+.warning {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #c2503f;
+  border-radius: 4px;
+  background: rgb(60 14 12 / 70%);
+  color: #ffc9bd;
+  line-height: 1.35;
+}

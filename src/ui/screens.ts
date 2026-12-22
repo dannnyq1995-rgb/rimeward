@@ -1,5 +1,6 @@
 import { STRINGS } from '../data/strings.ts';
 import { TOWERS } from '../data/towers.ts';
+import type { Quality } from '../render/renderer.ts';
 import type { RunState } from '../sim/state.ts';
 import type { UiActions } from './context.ts';
 import { button, el } from './dom.ts';
@@ -8,9 +9,11 @@ import { button, el } from './dom.ts';
 export class Screens {
   readonly node = el('div', 'screen');
   private readonly actions: UiActions;
+  private readonly softwareRendering: boolean;
 
-  constructor(actions: UiActions) {
+  constructor(actions: UiActions, softwareRendering: boolean) {
     this.actions = actions;
+    this.softwareRendering = softwareRendering;
   }
 
   hide(): void {
@@ -28,15 +31,17 @@ export class Screens {
       el('h1', 'logo', STRINGS.title),
       el('p', 'lead', STRINGS.intro),
       button('big-button', () => this.actions.start(), STRINGS.start),
+      ...(this.softwareRendering ? [el('p', 'warning', STRINGS.softwareRendering)] : []),
       el('dl', 'keys', ...keys),
     );
   }
 
-  showMenu(): void {
+  showMenu(quality: Quality): void {
     this.show(
       '',
       el('h1', '', STRINGS.paused),
       button('big-button', () => this.actions.closeMenu(), STRINGS.resume),
+      button('big-button quiet', () => this.actions.toggleQuality(), STRINGS.graphics[quality]),
       button('big-button quiet', () => this.actions.restart(), STRINGS.restart),
       button('big-button quiet', () => this.actions.toTitle(), STRINGS.toTitle),
     );

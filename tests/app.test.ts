@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FrameStats } from '../src/app/frameStats.ts';
 import { actionForCode, CARD_ACTIONS, DEFAULT_KEYMAP } from '../src/data/keymap.ts';
+import { frameGap, SlowFrames } from '../src/app/quality.ts';
 import { parseLaunchOptions } from '../src/app/launchOptions.ts';
 
 describe('parseLaunchOptions', () => {
@@ -11,6 +12,7 @@ describe('parseLaunchOptions', () => {
       bench: false,
       benchSeconds: 20,
       resolutionScale: 1,
+      quality: undefined,
     });
   });
 
@@ -22,7 +24,31 @@ describe('parseLaunchOptions', () => {
       bench: true,
       benchSeconds: 300,
       resolutionScale: 1,
+      quality: undefined,
     });
+  });
+});
+
+describe('drawing only as often as needed', () => {
+  /** Frames per second on a screen with the given refresh rate. */
+  const rate = (hertz: number, gap: number) => hertz / Math.ceil(gap / (1000 / hertz) - 0.01);
+
+  it('draws 55 to 80 frames per second in play and 30 or less otherwise', () => {
+    const shown = [60, 75, 120, 144, 165, 240].map((hz) => rate(hz, frameGap('high', true)));
+    expect(shown).toEqual([60, 75, 60, 72, 55, 80]);
+    expect(rate(60, frameGap('low', true))).toBe(30);
+    expect(rate(144, frameGap('high', false))).toBeLessThan(30);
+  });
+
+  it('notices steady slowness, but not a hidden tab or a short hitch', () => {
+    const watch = (times: number[]) => {
+      const slow = new SlowFrames();
+      return times.map((ms) => slow.add(ms)).includes(true);
+    };
+    const steady = (ms: number) => Array.from({ length: 200 }, () => ms);
+    expect(watch(steady(16.7))).toBe(false);
+    expect(watch([...steady(16.7), 5000, 200, 200])).toBe(false);
+    expect(watch(steady(45))).toBe(true);
   });
 });
 

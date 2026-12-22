@@ -6,7 +6,7 @@ import type { MapData } from '../data/types.ts';
 import { GameView } from '../render/gameView.ts';
 import { Picker } from '../render/picking.ts';
 import { takePortraits } from '../render/portraits.ts';
-import { Renderer } from '../render/renderer.ts';
+import { type Quality, Renderer } from '../render/renderer.ts';
 import { RtsCamera } from '../render/rtsCamera.ts';
 import { MapScene } from '../render/scene/mapScene.ts';
 import type { SimEvent } from '../sim/events.ts';
@@ -23,11 +23,14 @@ import { CameraControls } from './input/cameraControls.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { WorldInput } from './input/worldInput.ts';
 import type { LaunchOptions } from './launchOptions.ts';
+import { frameGap, SlowFrames } from './quality.ts';
 
 /** Longest frame that still counts as play time. Anything longer was a stall. */
 const MAX_FRAME_SECONDS = 0.25;
 /** Pause between the last event of a run and the result screen. */
 const RESULT_DELAY_MS = 1600;
+/** How long a new tower's shadow grows with it. */
+const SHADOW_REFRESH_MS = 600;
 
 export type GameScreen = 'title' | 'playing' | 'menu' | 'over';
 
@@ -55,11 +58,13 @@ export class Game {
   private lastFrame: number | undefined;
   private lastAlert: { x: number; z: number } | undefined;
   private resultAt: number | undefined;
+  private shadowsUntil = 0;
+  /** Undefined once the quality is settled. */
+  private slowFrames: SlowFrames | undefined;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, options: LaunchOptions) {
     this.renderer = new Renderer(canvas, {
       resolutionScale: options.resolutionScale,
-      shadows: true,
       preserveDrawingBuffer: options.test,
     });
     this.map = getMap('frostmere');
@@ -79,13 +84,15 @@ export class Game {
 
     this.renderer.resize(window.innerWidth, window.innerHeight);
     const portraits = takePortraits(this.renderer);
-    this.hud = new Hud(ui, this.map, this.mapScene.minimapImage, portraits, {
+    const { isSoftware } = this.renderer;
+    this.hud = new Hud(ui, this.map, this.mapScene.minimapImage, portraits, isSoftware, {
       start: () => this.startRun(this.map.id, randomSeed()),
       restart: () => this.startRun(this.map.id, randomSeed()),
       toTitle: () => this.showTitle(),
       openMenu: () => this.openMenu(),
       closeMenu: () => this.closeMenu(),
       setSpeed: (speed) => this.setSpeed(speed),
+      toggleQuality: () => this.toggleQuality(),
       togglePause: () => this.togglePause(),
       callWave: () => this.sim.send({ type: 'callWave' }),
       moveCamera: (x, z) => this.rig.moveTo(x, z),
@@ -108,6 +115,8 @@ export class Game {
       () => this.sim,
     );
     window.addEventListener('resize', () => this.resize());
+    this.setQuality(options.quality ?? (isSoftware ? 'low' : 'high'));
+    if (!options.quality && !isSoftware && !options.bench) this.slowFrames = new SlowFrames();
     this.showTitle();
   }
 
@@ -141,12 +150,25 @@ export class Game {
     this.clock.paused = false;
   }
 
+  setQuality(quality: Quality): void {
+    this.renderer.quality = quality;
+    this.view.unitShadows = quality === 'high';
+    this.resize();
+  }
+
   togglePause(): void {
     this.clock.paused = !this.clock.paused;
   }
 
+  private toggleQuality(): void {
+    this.slowFrames = undefined; // The player decided.
+    this.setQuality(this.renderer.quality === 'high' ? 'low' : 'high');
+    this.hud.screens.showMenu(this.renderer.quality);
+  }
+
   private resetRun(sim: Simulation): void {
     this.sim = sim;
+    this.shadowsUntil = performance.now() + SHADOW_REFRESH_MS;
     this.clock.paused = false;
     this.interaction.reset();
     this.view.reset();
@@ -158,7 +180,7 @@ export class Game {
   private openMenu(): void {
     if (this.screen !== 'playing') return;
     this.screen = 'menu';
-    this.hud.screens.showMenu();
+    this.hud.screens.showMenu(this.renderer.quality);
   }
 
   private closeMenu(): void {
@@ -168,8 +190,11 @@ export class Game {
 
   private frame(now: number): void {
     const elapsed = this.lastFrame === undefined ? 0 : now - this.lastFrame;
+    const gap = frameGap(this.renderer.quality, this.screen === 'playing');
+    if (this.lastFrame !== undefined && elapsed < gap) return;
     this.lastFrame = now;
     if (elapsed > 0) this.frameTimes.add(elapsed);
+    if (this.screen === 'playing' && this.slowFrames?.add(elapsed)) this.easeLoad();
     const seconds = Math.min(elapsed / 1000, MAX_FRAME_SECONDS);
     const live = this.screen === 'playing' || this.screen === 'over';
 
@@ -182,6 +207,12 @@ export class Game {
     this.rig.update(seconds);
     this.worldInput.update();
     this.draw(now, live ? seconds : 0);
+  }
+
+  private easeLoad(): void {
+    this.slowFrames = undefined;
+    this.setQuality('low');
+    this.hud.messages.notify(STRINGS.qualityLowered);
   }
 
   private simulate(seconds: number): void {
@@ -204,6 +235,7 @@ export class Game {
     const effects = seconds * (clock.paused ? 1 : clock.speed);
     const moving = seconds > 0 && !clock.paused;
     this.view.update(sim.world, { selection, ghost, moving }, alpha, effects, now / 1000);
+    if (now < this.shadowsUntil) this.renderer.refreshShadows();
     this.renderer.render(this.mapScene.scene, rig.camera);
     this.framesRendered++;
 
@@ -213,6 +245,8 @@ export class Game {
     }
     this.overlay.update(now, () => ({
       ...this.renderer.stats,
+      quality: this.renderer.quality,
+      device: this.renderer.device,
       frameMs: this.frameTimes.average,
       simMs: this.simTimes.average,
       entities: sim.state.enemies.end + sim.state.projectiles.end + sim.state.towers.length,
@@ -222,6 +256,9 @@ export class Game {
   private onEvent(event: SimEvent, now: number): void {
     this.view.handle(event);
     this.hud.handle(event);
+    if (event.type === 'built' || event.type === 'upgraded' || event.type === 'sold') {
+      this.shadowsUntil = now + SHADOW_REFRESH_MS;
+    }
     if (event.type === 'leaked') this.lastAlert = { x: event.x, z: event.z };
     if (event.type === 'runEnded') {
       this.screen = 'over';

@@ -59,6 +59,11 @@ export class GameView {
     );
   }
 
+  /** Shadows of moving units. */
+  set unitShadows(value: boolean) {
+    this.enemies.castShadows = value;
+  }
+
   /** Forgets the effects of the previous run. */
   reset(): void {
     this.particles.clear();

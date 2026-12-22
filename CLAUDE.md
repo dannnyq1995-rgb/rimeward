@@ -19,7 +19,8 @@ the final word except for the listed deviations at the end of `SPEC.md`. Never e
 | `npm run audit`                                | Scans shipped files for forbidden names and unrecorded assets                                           |
 | `npm run format`                               | Prettier                                                                                                |
 
-URL switches: `?test=1` (hooks on `window.__rimeward`), `?dev=1` (cheat buttons), `?bench=1&secs=20`, `?res=0.5`.
+URL switches: `?test=1` (hooks on `window.__rimeward`), `?dev=1` (cheat buttons), `?bench=1&secs=20`, `?res=0.5`,
+`?quality=high|low` (software rendering picks low by itself, so screenshots ask for high).
 
 ## Workflow
 

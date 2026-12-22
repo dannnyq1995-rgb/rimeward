@@ -96,7 +96,7 @@ test('every enemy up close', async ({ page }) => {
 
 test('result screen after a lost run', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await openRun(page, 'test=1&res=0.5');
+  await openRun(page, 'test=1&res=0.5&quality=high');
   await giveGold(page, 1000);
   await placeTowers(page, DEFENSE.slice(0, 4));
   await page.evaluate(() => {

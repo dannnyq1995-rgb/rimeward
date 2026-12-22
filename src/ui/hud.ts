@@ -29,6 +29,8 @@ export class Hud {
     map: MapData,
     minimap: HTMLCanvasElement,
     portraits: Portraits,
+    /** No graphics card available: tell the player how to change that. */
+    softwareRendering: boolean,
     actions: UiActions,
   ) {
     this.topBar = new TopBar(actions);
@@ -36,7 +38,7 @@ export class Hud {
     this.selection = new SelectionPanel(portraits);
     this.card = new CommandCard(portraits);
     this.preview = new WavePreview(portraits);
-    this.screens = new Screens(actions);
+    this.screens = new Screens(actions, softwareRendering);
     this.panel = el(
       'footer',
       'bottom-panel framed',

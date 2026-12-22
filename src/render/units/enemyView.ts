@@ -54,6 +54,10 @@ export class EnemyView {
     });
   }
 
+  set castShadows(value: boolean) {
+    for (const { mesh } of this.batches) mesh.castShadow = value;
+  }
+
   update(state: RunState, alpha: number): void {
     const { enemies } = state;
     for (const batch of this.batches) batch.begin();

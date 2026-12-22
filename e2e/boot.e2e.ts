@@ -9,13 +9,25 @@ const LOW_RES = 'test=1&res=0.5';
 
 test('boots to the title screen, draws a scene and starts a run', async ({ page }) => {
   const errors = watchErrors(page);
-  await openTitle(page, LOW_RES);
+  await openTitle(page, `${LOW_RES}&quality=high`);
   expect(await canvasVariety(page)).toBeGreaterThan(0.2);
   await expect(page.getByRole('heading', { name: 'Rimeward' })).toBeVisible();
   await page.getByRole('button', { name: 'Defend the pass' }).click();
   await expect(page.getByRole('heading', { name: 'Frostmere Pass' })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.check('700 16px Cinzel'))).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('without a graphics card the game says so and saves effort', async ({ page }) => {
+  await openRun(page, 'test=1');
+  await page.keyboard.press('F9');
+  await expect(page.locator('.debug-overlay')).toContainText(/quality +low\ndevice .*SwiftShader/);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Graphics: low' }).click();
+  await page.getByRole('button', { name: 'Graphics: high' }).click();
+  await expect(page.getByRole('button', { name: 'Graphics: low' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave the pass' }).click();
+  await expect(page.getByText('Turn on hardware acceleration')).toBeVisible();
 });
 
 test('F9 toggles the debug overlay', async ({ page }) => {

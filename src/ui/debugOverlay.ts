@@ -6,6 +6,8 @@ export interface DebugStats {
   drawCalls: number;
   triangles: number;
   entities: number;
+  quality: string;
+  device: string;
 }
 
 const REFRESH_MS = 250;
@@ -38,6 +40,8 @@ export class DebugOverlay {
       `triangles  ${s.triangles.toLocaleString('en')}`,
       `entities   ${s.entities}`,
       `heap       ${heapMegabytes()}`,
+      `quality    ${s.quality}`,
+      `device     ${s.device}`,
     ].join('\n');
   }
 }

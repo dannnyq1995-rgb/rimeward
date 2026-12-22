@@ -52,14 +52,24 @@
 }
 
 .call-wave.waiting {
+  position: relative;
+}
+
+/* Only the opacity changes, so the browser does not repaint the panel in every frame. */
+.call-wave.waiting::after {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--gold-light);
+  border-radius: inherit;
+  background: rgb(255 190 80 / 28%);
+  box-shadow: 0 0 14px rgb(255 205 100 / 75%);
+  content: '';
   animation: beckon 1.4s ease-in-out infinite alternate;
 }
 
 @keyframes beckon {
-  to {
-    border-color: var(--gold-light);
-    background: linear-gradient(180deg, #b77f2c, #7c4c14);
-    box-shadow: 0 0 14px rgb(255 205 100 / 75%);
+  from {
+    opacity: 0;
   }
 }
 

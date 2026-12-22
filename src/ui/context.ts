@@ -18,6 +18,7 @@ export interface UiActions {
   openMenu(): void;
   closeMenu(): void;
   setSpeed(speed: Speed): void;
+  toggleQuality(): void;
   togglePause(): void;
   callWave(): void;
   moveCamera(x: number, z: number): void;

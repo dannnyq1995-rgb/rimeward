@@ -1,6 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 
+/** The container has no graphics card and would fall back to low quality. */
+const HIGH = 'test=1&quality=high';
+
 export const SHOTS_DIR = 'artifacts/shots';
 
 /** A defense that holds the first waves: tower, column, row. */
@@ -25,14 +28,14 @@ export function watchErrors(page: Page): string[] {
 }
 
 /** Opens the title screen in test mode and waits until it has drawn a few frames. */
-export async function openTitle(page: Page, query = 'test=1', base = '/'): Promise<void> {
+export async function openTitle(page: Page, query = HIGH, base = '/'): Promise<void> {
   await page.goto(`${base}?${query}`);
   await page.waitForFunction(() => (window.__rimeward?.getStats().frames ?? 0) > 3);
   await page.evaluate(() => document.fonts.ready);
 }
 
 /** Opens the game and starts a seeded run. */
-export async function openRun(page: Page, query = 'test=1', seed = 1): Promise<void> {
+export async function openRun(page: Page, query = HIGH, seed = 1): Promise<void> {
   await openTitle(page, query);
   // A cursor that was never placed counts as (0, 0) and would scroll the map at its corner.
   await page.mouse.move(640, 300);

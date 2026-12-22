@@ -48,6 +48,12 @@ into M2). Ask the owner about the look before the content multiplies.
 - 2026-12-22 The first wave waits for the player. The build timer starts after it.
 - 2026-12-22 Essence and embers stay hidden in the top bar until they exist.
 
+- 2026-12-22 The owner saw almost 100% CPU load. Game code needs about 2 ms per frame, the rest was
+  drawing without a graphics card. Now the title screen says so when the browser renders in
+  software. Low quality (half resolution, shadows only for still objects, 30 fps) starts by itself
+  there and after steady slowness, and the menu can switch it. High quality draws at most about
+  80 fps on fast screens. The full settings screen stays in M6.
+
 ## Balance notes
 
 2026-12-22, `npm run sim -- --strategy=<name> --runs=20`, Frostmere, 15 waves:
