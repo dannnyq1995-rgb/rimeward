@@ -30,8 +30,8 @@ test('title and build mode', async ({ page }) => {
 const ARMY = [...DEFENSE, ['mortar', 6, 14], ['frost', 7, 11], ['arbalest', 11, 13]] as const;
 
 /** Fast-forwards into the middle of wave 14, with every kind of enemy on the road. */
-async function fight(page: Page, kills: number): Promise<void> {
-  await openRun(page);
+async function fight(page: Page, kills: number, query?: string): Promise<void> {
+  await openRun(page, query);
   await giveGold(page, 9000);
   await placeTowers(page, ARMY);
   await page.evaluate(() => {
@@ -51,6 +51,13 @@ test('combat', async ({ page }) => {
   await fight(page, 3);
   await nextFrames(page, 3);
   await shoot(page, 'm1-combat');
+});
+
+test('combat without a graphics card', async ({ page }) => {
+  await fight(page, 3, 'test=1&quality=low');
+  // Long enough for the sharp picture of the scenery.
+  await nextFrames(page, 20);
+  await shoot(page, 'm1-combat-low');
 });
 
 test('close-up with a selected tower and its upgrade tooltip', async ({ page }) => {

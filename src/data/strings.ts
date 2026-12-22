@@ -48,8 +48,8 @@ export const STRINGS = {
     'Rimeward needs WebGL 2. Please enable hardware acceleration or try another browser.',
 
   softwareRendering:
-    'Your browser is not using the graphics card, so the processor does all the work. ' +
-    'Turn on hardware acceleration in the browser settings and restart the browser.',
+    'Your browser is not using the graphics card. The game runs in a saving mode. ' +
+    'For smoother play, turn on hardware acceleration in the browser settings.',
   graphics: { high: 'Graphics: high', low: 'Graphics: low' },
   qualityLowered: 'Graphics lowered to keep the game smooth',
 

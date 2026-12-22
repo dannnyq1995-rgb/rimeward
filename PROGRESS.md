@@ -48,11 +48,14 @@ into M2). Ask the owner about the look before the content multiplies.
 - 2026-12-22 The first wave waits for the player. The build timer starts after it.
 - 2026-12-22 Essence and embers stay hidden in the top bar until they exist.
 
-- 2026-12-22 The owner saw almost 100% CPU load. Game code needs about 2 ms per frame, the rest was
-  drawing without a graphics card. Now the title screen says so when the browser renders in
-  software. Low quality (half resolution, shadows only for still objects, 30 fps) starts by itself
-  there and after steady slowness, and the menu can switch it. High quality draws at most about
-  80 fps on fast screens. The full settings screen stays in M6.
+- 2026-12-22 The owner plays without a graphics card (browser renders in software) and asked for a
+  sharp picture there. Low quality now draws the scenery once and reuses it (`backdrop.ts`), draws
+  the sharp version in strips, and uses a pre-lit ground while the camera moves
+  (`bakedGround.ts`). Container, 1080p, one busy core: 3 fps in high quality, 25-28 in low quality
+  at the same resolution (capped at 30), about 14 while panning. Enemies cast no shadows there.
+- 2026-12-22 Low quality starts by itself in software and after steady slowness. The menu can
+  switch it. High quality draws at most about 80 fps on fast screens. The full settings screen
+  stays in M6.
 
 ## Balance notes
 

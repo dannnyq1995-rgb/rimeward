@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { canvasVariety, openRun, openTitle, readView, watchErrors } from './helpers.ts';
+import { canvasVariety, nextFrames, openRun, openTitle, readView, watchErrors } from './helpers.ts';
 
 const LOW_RES = 'test=1&res=0.5';
 
@@ -27,7 +27,26 @@ test('without a graphics card the game says so and saves effort', async ({ page 
   await page.getByRole('button', { name: 'Graphics: high' }).click();
   await expect(page.getByRole('button', { name: 'Graphics: low' })).toBeVisible();
   await page.getByRole('button', { name: 'Leave the pass' }).click();
-  await expect(page.getByText('Turn on hardware acceleration')).toBeVisible();
+  await expect(page.getByText('turn on hardware acceleration')).toBeVisible();
+});
+
+test('low quality also works on a screen with smoothed edges', async ({ page }) => {
+  // What a slow graphics card gets. The game itself never asks for this in software.
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      options?: object,
+    ) {
+      return original.call(this, type, { ...options, antialias: true });
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  const errors = watchErrors(page);
+  await openRun(page, `${LOW_RES}&quality=low`);
+  await nextFrames(page, 20);
+  expect(await canvasVariety(page)).toBeGreaterThan(0.2);
+  expect(errors).toEqual([]);
 });
 
 test('F9 toggles the debug overlay', async ({ page }) => {

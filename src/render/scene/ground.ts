@@ -35,7 +35,11 @@ export function createTerrain(map: MapData, path: LanePath): Terrain {
   };
 }
 
-export function createGround(terrain: Terrain, painted: HTMLCanvasElement): Mesh {
+export function createGround(
+  terrain: Terrain,
+  painted: HTMLCanvasElement,
+  anisotropy: number,
+): Mesh {
   const geometry = new PlaneGeometry(
     terrain.width,
     terrain.depth,
@@ -51,7 +55,7 @@ export function createGround(terrain: Terrain, painted: HTMLCanvasElement): Mesh
 
   const texture = new CanvasTexture(painted);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = anisotropy;
   const mesh = new Mesh(geometry, toonTextureMaterial(texture));
   mesh.receiveShadow = true;
   return mesh;

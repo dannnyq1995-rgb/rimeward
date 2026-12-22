@@ -29,8 +29,8 @@ import { frameGap, SlowFrames } from './quality.ts';
 const MAX_FRAME_SECONDS = 0.25;
 /** Pause between the last event of a run and the result screen. */
 const RESULT_DELAY_MS = 1600;
-/** How long a new tower's shadow grows with it. */
-const SHADOW_REFRESH_MS = 600;
+/** Until a new tower has popped up and its shadow can be drawn, in ms. */
+const SHADOW_DELAY_MS = 450;
 
 export type GameScreen = 'title' | 'playing' | 'menu' | 'over';
 
@@ -58,7 +58,7 @@ export class Game {
   private lastFrame: number | undefined;
   private lastAlert: { x: number; z: number } | undefined;
   private resultAt: number | undefined;
-  private shadowsUntil = 0;
+  private shadowsDueAt: number | undefined;
   /** Undefined once the quality is settled. */
   private slowFrames: SlowFrames | undefined;
 
@@ -69,7 +69,8 @@ export class Game {
     });
     this.map = getMap('frostmere');
     this.sim = new Simulation(this.map.id, 1);
-    this.mapScene = new MapScene(this.map);
+    this.mapScene = new MapScene(this.map, this.renderer.isSoftware ? 1 : 8);
+    this.renderer.ground = this.mapScene.ground;
     this.view = new GameView(this.map, this.mapScene);
     this.rig = new RtsCamera(
       (this.map.cols * TILE_SIZE) / 2 - 8,
@@ -168,7 +169,7 @@ export class Game {
 
   private resetRun(sim: Simulation): void {
     this.sim = sim;
-    this.shadowsUntil = performance.now() + SHADOW_REFRESH_MS;
+    this.renderer.refreshShadows();
     this.clock.paused = false;
     this.interaction.reset();
     this.view.reset();
@@ -235,8 +236,11 @@ export class Game {
     const effects = seconds * (clock.paused ? 1 : clock.speed);
     const moving = seconds > 0 && !clock.paused;
     this.view.update(sim.world, { selection, ghost, moving }, alpha, effects, now / 1000);
-    if (now < this.shadowsUntil) this.renderer.refreshShadows();
-    this.renderer.render(this.mapScene.scene, rig.camera);
+    if (this.shadowsDueAt !== undefined && now >= this.shadowsDueAt) {
+      this.shadowsDueAt = undefined;
+      this.renderer.refreshShadows();
+    }
+    this.renderer.render(this.mapScene.scene, rig.camera, now);
     this.framesRendered++;
 
     if (this.screen !== 'title') {
@@ -257,7 +261,7 @@ export class Game {
     this.view.handle(event);
     this.hud.handle(event);
     if (event.type === 'built' || event.type === 'upgraded' || event.type === 'sold') {
-      this.shadowsUntil = now + SHADOW_REFRESH_MS;
+      this.shadowsDueAt = now + SHADOW_DELAY_MS;
     }
     if (event.type === 'leaked') this.lastAlert = { x: event.x, z: event.z };
     if (event.type === 'runEnded') {

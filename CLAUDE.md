@@ -40,7 +40,8 @@ URL switches: `?test=1` (hooks on `window.__rimeward`), `?dev=1` (cheat buttons)
   `VisualRandom`, never a sim stream.
 - Content and tuning live in `src/data`. A new tower, enemy, item or map must not need new
   systems code. Player-facing text lives in `src/data/strings.ts`.
-- Only `src/render/renderer.ts` touches the WebGL renderer. Models are merged recipes
+- Only `src/render/renderer.ts` and its low quality helpers (`backdrop.ts`, `bakedGround.ts`,
+  `screenQuad.ts`) touch the WebGL renderer. New scenery that never moves goes through `markStill`. Models are merged recipes
   (`src/render/geometry/recipe.ts`), instanced per type.
 - Keys map to actions in `src/data/keymap.ts`. Code asks for actions, never for keys.
 - Files stay under 400 lines (lint error).

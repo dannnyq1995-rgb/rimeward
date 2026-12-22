@@ -1,4 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { seeStill } from './backdrop.ts';
 
 const PITCH = MathUtils.degToRad(56);
 const FOV = 35;
@@ -25,6 +26,7 @@ export class RtsCamera {
   constructor(boundsX: number, boundsZ: number) {
     this.boundsX = boundsX;
     this.boundsZ = boundsZ;
+    seeStill(this.camera);
     this.update(1);
   }
 
